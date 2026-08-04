@@ -1,0 +1,32 @@
+{
+  "timeZone": "Asia/Ho_Chi_Minh",
+  "dependencies": {
+    "enabledAdvancedServices": [
+      {
+        "userSymbol": "Calendar",
+        "serviceId": "calendar",
+        "version": "v3"
+      }
+    ]
+  },
+  "oauthScopes": [
+    "https://www.googleapis.com/auth/calendar",
+    "https://www.googleapis.com/auth/calendar.addons.execute"
+  ],
+  "addOns": {
+    "common": {
+      "name": "Calendar Operator",
+      "logoUrl": "https://www.gstatic.com/images/branding/product/1x/calendar_48dp.png",
+      "layoutProperties": {
+        "primaryColor": "#0B57D0",
+        "secondaryColor": "#E8F0FE"
+      }
+    },
+    "calendar": {
+      "homepageTrigger": {
+        "runFunction": "buildHomePage"
+      }
+    }
+  },
+  "runtimeVersion": "V8"
+}
