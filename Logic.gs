@@ -3,12 +3,41 @@
 var PAGE_SIZE = 25;
 
 function findEvents(criteria) {
+  if (hasClientFilters(criteria)) return findClientFilteredEvents(criteria);
+
   var response = listCalendarEvents(criteria.calendarId, createListRequest(criteria, criteria.pageToken, PAGE_SIZE));
   return {
-    events: (response.items || []).filter(function(event) {
-      return matchesClientFilters(event, criteria);
-    }),
-    nextPageToken: response.nextPageToken || ''
+    events: response.items || [],
+    nextPageToken: response.nextPageToken || '',
+    hasNextPage: Boolean(response.nextPageToken)
+  };
+}
+
+function findClientFilteredEvents(criteria) {
+  var matchingEvents = [];
+  var pageToken = '';
+  var pageNumber = 0;
+  do {
+    pageNumber++;
+    var response = listCalendarEvents(criteria.calendarId, createListRequest(criteria, pageToken, 2500));
+    (response.items || []).forEach(function(event) {
+      if (matchesClientFilters(event, criteria)) matchingEvents.push(event);
+    });
+    pageToken = response.nextPageToken || '';
+  } while (pageToken);
+
+  var pageIndex = Number(criteria.pageIndex || 0);
+  var start = pageIndex * PAGE_SIZE;
+  var end = start + PAGE_SIZE;
+  logInfo('search.clientFiltered', {
+    pageIndex: pageIndex,
+    matchingEvents: matchingEvents.length,
+    apiPagesRead: pageNumber
+  });
+  return {
+    events: matchingEvents.slice(start, end),
+    nextPageToken: '',
+    hasNextPage: end < matchingEvents.length
   };
 }
 
@@ -82,7 +111,8 @@ function criteriaFromEvent(e) {
     endDate: formValue(inputs, 'endDate') || params.endDate || '',
     title: formValue(inputs, 'title') || params.title || '',
     icalUid: formValue(inputs, 'icalUid') || params.icalUid || '',
-    pageToken: params.pageToken || ''
+    pageToken: params.pageToken || '',
+    pageIndex: Number(params.pageIndex || 0)
   };
 }
 
@@ -92,7 +122,8 @@ function criteriaToParameters(criteria) {
     startDate: criteria.startDate || '',
     endDate: criteria.endDate || '',
     title: criteria.title || '',
-    icalUid: criteria.icalUid || ''
+    icalUid: criteria.icalUid || '',
+    pageIndex: String(criteria.pageIndex || 0)
   };
 }
 
@@ -106,21 +137,26 @@ function createListRequest(criteria, pageToken, maxResults) {
   if (pageToken) request.pageToken = pageToken;
   if (criteria.startDate) request.timeMin = startOfDay(criteria.startDate);
   if (criteria.endDate) request.timeMax = startOfNextDay(criteria.endDate);
+  if (criteria.title) request.q = criteria.title;
   return request;
 }
 
 function matchesClientFilters(event, criteria) {
-  var title = (event.summary || '').toLowerCase();
   var uid = (event.iCalUID || '').toLowerCase();
-  return (!criteria.title || title.indexOf(criteria.title.toLowerCase()) !== -1) &&
-    (!criteria.icalUid || uid.indexOf(criteria.icalUid.toLowerCase()) !== -1);
+  return !criteria.icalUid || uid.indexOf(criteria.icalUid.toLowerCase()) !== -1;
+}
+
+function hasClientFilters(criteria) {
+  return Boolean(criteria.icalUid);
 }
 
 function formValue(inputs, fieldName) {
   var input = inputs[fieldName];
   if (!input) return '';
   if (input.stringInputs && input.stringInputs.value) return input.stringInputs.value[0] || '';
-  if (input.dateInput) return Utilities.formatDate(new Date(Number(input.dateInput.msSinceEpoch)), Session.getScriptTimeZone(), 'yyyy-MM-dd');
+  // DatePicker sends a date-only epoch. Keep this UI conversion in UTC so the
+  // displayed day does not change when the script and user time zones differ.
+  if (input.dateInput) return Utilities.formatDate(new Date(Number(input.dateInput.msSinceEpoch)), 'UTC', 'yyyy-MM-dd');
   return '';
 }
 
@@ -130,14 +166,14 @@ function startOfDay(value) {
 
 function startOfNextDay(value) {
   var parts = value.split('-').map(Number);
-  var nextDay = new Date(parts[0], parts[1] - 1, parts[2] + 1);
-  var formatted = Utilities.formatDate(nextDay, Session.getScriptTimeZone(), 'yyyy-MM-dd');
+  var nextDay = new Date(Date.UTC(parts[0], parts[1] - 1, parts[2] + 1));
+  var formatted = Utilities.formatDate(nextDay, 'UTC', 'yyyy-MM-dd');
   return startOfDay(formatted);
 }
 
 function dateToMillis(value) {
   var parts = value.split('-').map(Number);
-  return new Date(parts[0], parts[1] - 1, parts[2]).getTime();
+  return Date.UTC(parts[0], parts[1] - 1, parts[2]);
 }
 
 function formatEventTime(value) {

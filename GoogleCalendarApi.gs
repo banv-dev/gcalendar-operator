@@ -18,9 +18,10 @@ function listCalendarEvents(calendarId, request) {
   logInfo('calendar.events.list', {
     calendarId: calendarId,
     maxResults: request.maxResults,
-    hasPageToken: Boolean(request.pageToken),
-    hasTimeMin: Boolean(request.timeMin),
-    hasTimeMax: Boolean(request.timeMax)
+    pageToken: request.pageToken,
+    timeMin: request.timeMin,
+    timeMax: request.timeMax,
+    q: request.q,
   });
   return Calendar.Events.list(calendarId, request);
 }

@@ -20,7 +20,12 @@ function filterEvents(e) {
 function changePage(e) {
   try {
     var criteria = criteriaFromEvent(e);
-    criteria.pageToken = e.parameters.pageToken || '';
+    if (hasClientFilters(criteria)) {
+      criteria.pageIndex = Number(e.parameters.pageIndex || 0);
+      criteria.pageToken = '';
+    } else {
+      criteria.pageToken = e.parameters.pageToken || '';
+    }
     return updateSearchCard(criteria);
   } catch (error) {
     return actionErrorResponse('changePage', error, {});
@@ -116,7 +121,7 @@ function buildSearchCard(criteria) {
 
   var searchResult = findEvents(criteria);
   var results = CardService.newCardSection()
-    .setHeader('Kết quả: ' + searchResult.events.length + (searchResult.nextPageToken ? '+' : '') + ' sự kiện');
+    .setHeader('Kết quả: ' + searchResult.events.length + (searchResult.hasNextPage ? '+' : '') + ' sự kiện');
 
   if (!searchResult.events.length) {
     results.addWidget(CardService.newTextParagraph().setText('Không có sự kiện nào khớp với bộ lọc trên trang này.'));
@@ -128,10 +133,10 @@ function buildSearchCard(criteria) {
   results.addWidget(deleteButton(criteria));
   card.addSection(results);
 
-  if (searchResult.nextPageToken || criteria.pageToken) {
+  if (searchResult.hasNextPage || criteria.pageToken || criteria.pageIndex > 0) {
     var paging = CardService.newCardSection();
-    if (criteria.pageToken) paging.addWidget(pagingButton('TRANG ĐẦU', criteria, ''));
-    if (searchResult.nextPageToken) paging.addWidget(pagingButton('TRANG TIẾP', criteria, searchResult.nextPageToken));
+    if (criteria.pageToken || criteria.pageIndex > 0) paging.addWidget(pagingButton('TRANG ĐẦU', criteria, ''));
+    if (searchResult.hasNextPage) paging.addWidget(pagingButton('TRANG TIẾP', criteria, searchResult.nextPageToken));
     card.addSection(paging);
   }
   return card.build();
@@ -193,7 +198,11 @@ function deleteButton(criteria) {
 
 function pagingButton(label, criteria, pageToken) {
   var parameters = criteriaToParameters(criteria);
-  parameters.pageToken = pageToken;
+  if (hasClientFilters(criteria)) {
+    parameters.pageIndex = label === 'TRANG ĐẦU' ? '0' : String((criteria.pageIndex || 0) + 1);
+  } else {
+    parameters.pageToken = pageToken;
+  }
   return CardService.newTextButton()
     .setText(label)
     .setOnClickAction(CardService.newAction().setFunctionName('changePage').setParameters(parameters));

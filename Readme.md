@@ -12,7 +12,7 @@ Google Workspace Add-on cho Google Calendar, viết bằng Google Apps Script v�
 
 - Chỉ liệt kê các lịch mà người dùng có quyền `writer` hoặc `owner`.
 - Lọc theo khoảng ngày, tiêu đề (`summary`) chứa chuỗi, và iCal UID chứa chuỗi. Mọi điều kiện đều tùy chọn.
-- Hiển thị sự kiện theo từng trang 25 mục.
+- Hiển thị sự kiện theo từng trang 25 mục. Điều kiện title dùng tham số `q` của Calendar API; điều kiện iCal UID dạng "chứa" được lọc phía add-on trước khi phân trang để không bỏ sót kết quả ở các trang sau.
 - Xóa toàn bộ kết quả khớp bộ lọc sau khi người dùng xác nhận, bao gồm cả các trang chưa hiển thị.
 
 ### Cài đặt
@@ -27,3 +27,5 @@ Add-on yêu cầu quyền đọc/ghi lịch vì hành động xóa là không th
 ### Debug lỗi
 
 Mỗi lỗi callback được ghi bằng cả `console.log` và `Logger.log`, kèm mã lỗi ngắn hiển thị trên add-on. Sau khi tái hiện lỗi, mở **Apps Script > Executions**, chọn lần chạy có mã tương ứng, rồi xem **Logs** để xem API call, số bản ghi và stack trace. Log không ghi tiêu đề hoặc iCal UID của sự kiện.
+
+Date picker được chuẩn hóa ở UTC khi chuyển đổi giữa `msSinceEpoch` và `yyyy-MM-dd`; mốc tìm kiếm Calendar API vẫn tính theo timezone của Apps Script.
